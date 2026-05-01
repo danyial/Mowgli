@@ -125,11 +125,13 @@ extern "C"
 // IMU configuration options
 #define EXTERNAL_IMU_ACCELERATION  1
 #define EXTERNAL_IMU_ANGULAR       1
+#define EXTERNAL_IMU_MAGNETIC      1
 
 // Force disable IMU to be detected - CURRENTLY THIS SETTING DOES NOT WORK!
 //#define DISABLE_LSM6
 //#define DISABLE_MPU6050
 //#define DISABLE_WT901
+//#define DISABLE_LIS3MDL
 
 // we use J18 (Red 9 pin connector as Master Serial Port)
 #define MASTER_J18 1

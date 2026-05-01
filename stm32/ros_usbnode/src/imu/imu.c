@@ -18,11 +18,18 @@
 #include "imu/lsm6.h"
 #include "imu/mpu6050.h"
 #include "imu/wt901.h"
+#include "imu/lis3mdl.h"
 #include "i2c.h"
 #include "main.h"
 
 IMU_ReadAccelerometerRaw imuReadAccelerometerRaw=NULL;
 IMU_ReadGyroRaw imuReadGyroRaw=NULL;
+IMU_ReadMagRaw imuReadMagRaw=NULL;
+
+/* magnetometer covariance (uT^2) — placeholder until calibration adjusts it */
+float imu_cov_mx = 1.0;
+float imu_cov_my = 1.0;
+float imu_cov_mz = 1.0;
 
 /* accelerometer calibration values */
 float imu_cal_ax = 0.0;
@@ -65,6 +72,30 @@ int IMU_HasAccelerometer() {
 
 int IMU_HasGyro() {
   return imuReadGyroRaw!=NULL;
+}
+
+int IMU_HasMag() {
+  return imuReadMagRaw!=NULL;
+}
+
+/**
+  * @brief  Reads the magnetometer (microtesla)
+  * Caller must check IMU_HasMag() first; if no mag is installed this returns zeros.
+  */
+void IMU_ReadMag(float *x, float *y, float *z)
+{
+  if (imuReadMagRaw == NULL) {
+    *x = *y = *z = 0.0f;
+    return;
+  }
+  imuReadMagRaw(x, y, z);
+}
+
+void IMU_MagSetCovariance(float *cm)
+{
+  cm[0] = imu_cov_mx;
+  cm[4] = imu_cov_my;
+  cm[8] = imu_cov_mz;
 }
 
 /**
@@ -283,6 +314,7 @@ void IMU_Normalize( VECTOR* p )
 void IMU_Init() {
   imuReadAccelerometerRaw=NULL;
   imuReadGyroRaw=NULL;
+  imuReadMagRaw=NULL;
 
   uint32_t l_u32Timestamp = HAL_GetTick();
 while (imuReadAccelerometerRaw == NULL && ((HAL_GetTick() - l_u32Timestamp) < 20000) )
@@ -317,5 +349,14 @@ while (imuReadAccelerometerRaw == NULL && ((HAL_GetTick() - l_u32Timestamp) < 20
 if(imuReadAccelerometerRaw == NULL){
   chirp(10);
 }
+
+  /* Magnetometer: try LIS3MDL (separate chip on Pololu AltIMU/MinIMU boards).
+   * LSM6/MPU6050 don't have mag; only attempt if no mag was set above. */
+#ifndef DISABLE_LIS3MDL
+  if (imuReadMagRaw == NULL && LIS3MDL_TestDevice()) {
+    LIS3MDL_Init();
+    imuReadMagRaw = LIS3MDL_ReadMagRaw;
+  }
+#endif
 
 }

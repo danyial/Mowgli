@@ -48,6 +48,7 @@
 // IMU
 #include "imu/imu.h"
 #include "sensor_msgs/Imu.h"
+#include "sensor_msgs/MagneticField.h"
 #include "sensor_msgs/Range.h"
 #include "sensor_msgs/Temperature.h"
 
@@ -115,6 +116,8 @@ sensor_msgs::Range bumper_right_msg;
 // IMU
 // external IMU (i2c)
 sensor_msgs::Imu imu_msg;
+// external magnetometer (LIS3MDL on Pololu AltIMU-10 v6)
+sensor_msgs::MagneticField mag_msg;
 // onboard IMU (accelerometer and temp)
 sensor_msgs::Imu imu_onboard_msg;
 // sensor_msgs::Temperature imu_onboard_temp_msg;
@@ -139,6 +142,7 @@ ros::Publisher pubStatus("mowgli/status", &status_msg);
 
 // IMU external
 ros::Publisher pubIMU("imu/data_raw", &imu_msg);
+ros::Publisher pubMag("imu/mag", &mag_msg);
 
 #if OPTION_ULTRASONIC == 1
 ros::Publisher pubLeftUltrasonic("ultrasonic/left", &ultrasonic_left_msg);
@@ -541,6 +545,24 @@ extern "C" void broadcast_handler()
 		imu_msg.header.stamp = nh.now();
 		pubIMU.publish(&imu_msg);
 
+		/**********************************/
+		/* External Magnetometer          */
+		/**********************************/
+#ifdef EXTERNAL_IMU_MAGNETIC
+		if (IMU_HasMag()) {
+			mag_msg.header.frame_id = "imu";
+			mag_msg.header.stamp = imu_msg.header.stamp;
+			float mx, my, mz;
+			IMU_ReadMag(&mx, &my, &mz);
+			/* sensor_msgs/MagneticField is in tesla; LIS3MDL_ReadMagRaw returns uT */
+			mag_msg.magnetic_field.x = mx * 1e-6f;
+			mag_msg.magnetic_field.y = my * 1e-6f;
+			mag_msg.magnetic_field.z = mz * 1e-6f;
+			IMU_MagSetCovariance(mag_msg.magnetic_field_covariance);
+			pubMag.publish(&mag_msg);
+		}
+#endif
+
 #ifdef OPTION_PERIMETER
 		if (Perimeter_UpdateMsg(&om_perimeter_msg.left,&om_perimeter_msg.center,&om_perimeter_msg.right)) {
 			pubPerimeter.publish(&om_perimeter_msg);
@@ -722,6 +744,7 @@ extern "C" void init_ROS()
 
 	nh.advertise(pubButtonState);
 	nh.advertise(pubIMU);
+	nh.advertise(pubMag);
 #ifdef ROS_PUBLISH_MOWGLI
 	nh.advertise(pubStatus);
 #endif
