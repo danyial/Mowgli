@@ -629,8 +629,14 @@ extern "C" void broadcast_handler()
 		om_mower_status_msg.right_esc_status.rpm = right_wheel_speed_val;
 
 		om_mower_status_msg.mow_esc_status.temperature_motor = blade_temperature;
-		om_mower_status_msg.mow_esc_status.tacho =
 		om_mower_status_msg.mow_esc_status.rpm = BLADEMOTOR_u16RPM;
+		/* tacho carried a duplicate of rpm and is read by nobody, so it ships the
+		 * blade direction instead — no message schema change (which would break
+		 * the rosserial MD5 and force an image rebuild). The 0xD1 tag marks the
+		 * field as a direction report so consumers can tell it apart from the
+		 * old rpm copy. Bit 0: 1 = reverse. This is the COMMANDED direction; the
+		 * PAC5223 status frame does not echo it back. */
+		om_mower_status_msg.mow_esc_status.tacho = 0xD1000000UL | (blade_direction ? 1UL : 0UL);
 		om_mower_status_msg.mow_esc_status.current = (float)BLADEMOTOR_u16Power / 1000.0;
 		om_mower_status_msg.mow_esc_status.temperature_pcb = BLADEMOTOR_u32Error;
 		om_mower_status_msg.mow_esc_status.status = mower_msgs::ESCStatus::ESC_STATUS_OK;
